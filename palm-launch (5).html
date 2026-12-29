@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Palm Launch</title>
+<meta name="claude:search" content="Palm Launch is a first-person 3D tag game where you move only by grabbing surfaces with two hands and flinging yourself. You play tag against robots on a beach parkour course with palm trees. It works in VR, with mouse and keyboard, or with touch.">
+<style>
+:root{color-scheme:light dark;--ink:#14263d;--card:#fff4d6;--go:#c2361b}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--ink:#fff4d6;--card:#14263d;--go:#ff7a52}}
+html,body{margin:0;height:100%;overflow:hidden;background:#6fc3df;font-family:system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
+canvas{display:block}
+#hud{position:fixed;top:0;left:0;right:0;padding:calc(10px + env(safe-area-inset-top,0px)) 14px 10px;text-align:center;font-weight:800;color:#fff;text-shadow:0 2px 4px #000a;pointer-events:none;font-size:18px}
+#dot{position:fixed;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#fff;box-shadow:0 0 3px #000;pointer-events:none}
+#menu{position:fixed;inset:0;display:grid;place-items:center;background:#0006;padding:16px}
+#box{background:var(--card);color:var(--ink);padding:20px 24px;border-radius:18px;max-width:420px;max-height:85%;overflow:auto;border:4px solid var(--ink)}
+h1{margin:0 0 8px;font-size:34px}
+p{line-height:1.45;margin:8px 0}
+button{font:800 18px system-ui;background:var(--go);color:var(--card);border:0;border-radius:10px;padding:12px 24px;cursor:pointer}
+</style>
+</head>
+<body>
+<div id="hud"></div><div id="dot"></div>
+<div id="menu"><div id="box">
+<h1>Palm Launch</h1>
+<p id="msg">No legs. Grab the ground or a wall, yank, and let go to fly. Stay away from the red robot. If it tags you, you’re it, so tag one back.</p>
+<p><b>Mouse:</b> move to look. Hold the left or right button to plant that hand, drag down (toward you), then release. Alternate hands to build speed. On walls, drag down to climb.</p>
+<p><b>Keys:</b> arrows or A and D to turn, R to reset, Esc to free the mouse.</p>
+<p><b>Touch:</b> drag the top of the screen to look. Drag down on the lower left or right to use that hand.</p>
+<p><b>VR:</b> swat down and back against sand or wood and lift your hand off to launch. Right stick turns, A resets. Clear some room first and play seated or standing still.</p>
+<button id="vr">Play in VR</button> <button id="play">Play on screen</button>
+<p id="note"></p>
+</div></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+let renderer;
+try{renderer=new THREE.WebGLRenderer({antialias:true})}catch(e){$('msg').textContent='This game needs WebGL. Try another browser or turn on hardware acceleration.'}
+if(renderer){
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x8fd8ef);scene.fog=new THREE.Fog(0x8fd8ef,35,90);
+const cam=new THREE.PerspectiveCamera(80,1,.1,200);cam.rotation.order='YXZ';
+scene.add(new THREE.HemisphereLight(0xffffff,0x556655,.9));
+const sun=new THREE.DirectionalLight(0xffffff,.5);sun.position.set(5,10,3);scene.add(sun);
+function resize(){renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,2));cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}
+addEventListener('resize',resize);resize();document.body.prepend(renderer.domElement);
+
+const solids=[],meshes=[],mat=c=>new THREE.MeshLambertMaterial({color:c});
+function box(x,y,z,w,h,d,c){
+  const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(c));m.position.set(x,y,z);
+  m.add(new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry),new THREE.LineBasicMaterial({color:0x14263d})));
+  scene.add(m);m.updateMatrixWorld();meshes.push(m);solids.push(new THREE.Box3().setFromObject(m));
+}
+box(0,-1,0,70,2,70,0xf2d58f);
+[[0,-35,70,1],[0,35,70,1],[-35,0,1,70],[35,0,1,70]].forEach(a=>{box(a[0],4,a[1],a[2],8,a[3],0);meshes[meshes.length-1].visible=false});
+const sea=new THREE.Mesh(new THREE.PlaneGeometry(400,400),mat(0x1fa6b8));sea.rotation.x=-Math.PI/2;sea.position.y=-.3;scene.add(sea);
+function palm(x,z,h){
+  box(x,h/2,z,.7,h,.7,0x8a5a32);box(x,h,z,2.6,.3,2.6,0x8a5a32);
+  for(let i=0;i<7;i++){const g=new THREE.Group(),l=new THREE.Mesh(new THREE.ConeGeometry(.55,3.4,4),mat(i%2?0x2e8b45:0x3fae55));
+    l.rotation.z=-Math.PI/2;l.scale.z=.15;l.position.x=2;g.add(l);g.position.set(x,h+.4,z);g.rotation.set(0,i*.9,-.22,'YXZ');scene.add(g)}
+}
+[[-8,20,5],[8,21,4],[-20,8,7],[20,-6,6],[-16,-20,5],[15,-23,8],[0,-12,6],[27,18,5],[-27,-6,6]].forEach(a=>palm(...a));
+const wood=0xb9793f,pale=0xd9a25f;
+for(let i=0;i<6;i++)box(-6+i*1.6,(.5+i*.4)/2,12-i*.3,1,.5+i*.4,1,i%2?wood:pale);
+box(5,2.6,9,5,.3,2,pale);box(11,3.4,6,4,.3,2,wood);box(14,4,1,2,.3,5,pale);
+box(0,2,0,6,4,.6,wood);box(3,1.2,2,.6,2.4,4,pale);
+box(-12,3,-2,.6,6,8,wood);box(-8,3,-2,.6,6,8,pale);
+box(-20,4.6,14,3,.3,11,pale);box(10,2.5,-16,9,.4,3,wood);box(-6,1,-22,3,2,3,pale);box(22,1.5,10,4,3,4,wood);
+function makeHand(){const g=new THREE.Group();
+  const palm=new THREE.Mesh(new THREE.BoxGeometry(.22,.1,.24),mat(0xffb02e));g.add(palm);
+  for(let i=-1;i<2;i++){const f=new THREE.Mesh(new THREE.BoxGeometry(.055,.07,.13),mat(0x14263d));f.position.set(i*.075,0,-.17);g.add(f)}
+  scene.add(g);return g}
+const rig=new THREE.Group();scene.add(rig);rig.add(cam);
+const hands=[-1,1].map(s=>({s,mesh:makeHand(),anchor:null,n:null}));
+
+const me={p:new THREE.Vector3(),v:new THREE.Vector3(),ground:false};
+let yaw=0,pitch=-.3,playing=false,time=0,safeTime=0,itMe=false,immune=0;
+const bots=[0x2f6fed,0x2fbf9f,0xf2c230].map(c=>{
+  const g=new THREE.Group(),body=new THREE.Mesh(new THREE.BoxGeometry(1,1,.8),mat(c));
+  const eye=new THREE.Mesh(new THREE.BoxGeometry(.7,.22,.1),mat(0x14263d));eye.position.set(0,.18,.42);
+  const ant=new THREE.Mesh(new THREE.SphereGeometry(.18),mat(c));ant.position.y=.85;
+  g.add(body,eye,ant);scene.add(g);return{g,body,ant,c,p:g.position,v:new THREE.Vector3(),it:false,ground:false}});
+
+function reset(){
+  me.p.set(0,1,26);me.v.set(0,0,0);yaw=0;pitch=-.3;time=90;safeTime=0;itMe=false;immune=3;
+  bots.forEach((b,i)=>{b.p.set((i-1)*14,1,-27);b.v.set(0,0,0);b.it=i==1});
+  hands.forEach(h=>h.anchor=null);
+}
+function collide(o,r){
+  o.ground=false;let wall=false;
+  for(const b of solids){
+    const c=o.p.clone().clamp(b.min,b.max),d=o.p.clone().sub(c),l=d.length();
+    if(l<r&&l>1e-5){d.divideScalar(l);o.p.addScaledVector(d,r-l);
+      const into=o.v.dot(d);if(into<0)o.v.addScaledVector(d,-into);
+      if(d.y>.6)o.ground=true;else if(Math.abs(d.y)<.5)wall=true}
+  }
+  if(o.p.y<-10)o.p.set(0,10,26);
+  return wall;
+}
+const ray=new THREE.Raycaster();
+function grab(h){
+  if(!playing||h.anchor)return;
+  for(const drop of [0,-.35,-.7,-1.1]){
+    const dir=new THREE.Vector3(0,0,-1).applyEuler(new THREE.Euler(Math.max(-1.5,pitch+drop),yaw-h.s*.2,0,'YXZ'));
+    ray.set(me.p,dir);ray.far=4.5;
+    const hit=ray.intersectObjects(meshes,false)[0];
+    if(hit){h.anchor=hit.point;h.n=hit.face.normal.clone();me.v.multiplyScalar(.5);return}
+  }
+}
+const drag=new THREE.Vector2();
+const release=h=>h.anchor=null;
+function look(x,y){yaw-=x*.004;pitch=Math.max(-1.45,Math.min(1.3,pitch-y*.004))}
+const pointers=new Map(),cv=renderer.domElement;
+cv.addEventListener('pointerdown',e=>{
+  if(e.pointerType=='mouse')return;
+  const h=e.clientY<innerHeight*.45?null:hands[e.clientX<innerWidth/2?0:1];
+  pointers.set(e.pointerId,{x:e.clientX,y:e.clientY,h});if(h)grab(h);
+});
+addEventListener('pointermove',e=>{
+  if(!playing)return;
+  if(e.pointerType=='mouse'){
+    if(hands.some(h=>h.anchor)){drag.x+=e.movementX;drag.y+=e.movementY}else look(e.movementX,e.movementY);
+    return}
+  const t=pointers.get(e.pointerId);if(!t)return;
+  const dx=e.clientX-t.x,dy=e.clientY-t.y;t.x=e.clientX;t.y=e.clientY;
+  if(t.h){drag.x+=dx*1.5;drag.y+=dy*1.5}else look(dx,dy);
+});
+const end=e=>{const t=pointers.get(e.pointerId);if(t&&t.h)release(t.h);pointers.delete(e.pointerId)};
+addEventListener('pointerup',end);addEventListener('pointercancel',end);
+addEventListener('mousedown',e=>{if(playing&&e.target==cv){if(e.button==0)grab(hands[0]);if(e.button==2)grab(hands[1])}});
+addEventListener('mouseup',e=>{if(e.button==0)release(hands[0]);if(e.button==2)release(hands[1])});
+addEventListener('contextmenu',e=>e.preventDefault());
+const keys={};
+addEventListener('keydown',e=>{keys[e.code]=1;if(e.code=='KeyR'){me.p.set(0,1,26);me.v.set(0,0,0)}if(e.code=='Escape')pause()});
+addEventListener('keyup',e=>keys[e.code]=0);
+function lock(){try{const r=cv.requestPointerLock&&cv.requestPointerLock();if(r)r.catch(()=>{})}catch(e){}}
+function pause(){if(!playing)return;playing=false;hands.forEach(release);$('menu').style.display='';$('play').textContent='Resume'}
+document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockElement)pause()});
+$('play').onclick=e=>{if(time<=0)reset();playing=true;$('menu').style.display='none';e.target.blur();if(matchMedia('(pointer:fine)').matches)lock()};
+
+renderer.xr.enabled=true;
+let vr=false,turned=false,aWas=false,over=false;
+const UP=new THREE.Vector3(0,1,0);
+const grips=[0,1].map(i=>{const c=renderer.xr.getControllerGrip(i);rig.add(c);
+  const h={c,side:null,anchor:null,n:new THREE.Vector3(),last:null};
+  c.addEventListener('connected',e=>h.side=e.data.handedness);c.addEventListener('disconnected',()=>h.side=null);return h});
+const pad=document.createElement('canvas');pad.width=512;pad.height=64;
+const tex=new THREE.CanvasTexture(pad),sign=new THREE.Mesh(new THREE.PlaneGeometry(.8,.1),new THREE.MeshBasicMaterial({map:tex,transparent:true,depthTest:false}));
+sign.position.set(0,.22,-1);sign.renderOrder=9;sign.visible=false;cam.add(sign);
+function say(t){const x=pad.getContext('2d');x.clearRect(0,0,512,64);x.fillStyle='#14263dcc';x.fillRect(0,0,512,64);
+  x.fillStyle='#fff';x.font='bold 26px system-ui';x.textAlign='center';x.fillText(t,256,42,500);tex.needsUpdate=true}
+const headPos=()=>renderer.xr.getCamera(cam).getWorldPosition(new THREE.Vector3());
+function touch(p,prev,r){
+  for(const b of solids){
+    const e=b.clone().expandByScalar(r);if(!e.containsPoint(p))continue;
+    let best=null;
+    for(const a of ['x','y','z'])for(const side of ['min','max']){
+      const d=Math.abs(p[a]-e[side][a]),outside=prev&&(side=='min'?prev[a]<=e[a=='x'?'min':side][a]+.01:prev[a]>=e[side][a]-.01);
+      const score=outside?d-100:d;if(!best||score<best.score)best={score,a,side}}
+    const at=p.clone();at[best.a]=e[best.side][best.a];
+    const n=new THREE.Vector3();n[best.a]=best.side=='min'?-1:1;return{at,n}}
+  return null;
+}
+function moveVR(dt){
+  if(!renderer.xr.getCamera(cam).cameras.length)return;
+  rig.updateMatrixWorld(true);
+  const head=headPos(),move=new THREE.Vector3();let n=0;
+  const ses=renderer.xr.getSession();
+  for(const h of grips){
+    if(!h.side){h.anchor=null;continue}
+    const w=h.c.getWorldPosition(new THREE.Vector3()).sub(head).multiplyScalar(1.2).add(head);
+    if(h.anchor){const off=w.clone().sub(h.anchor);if(off.dot(h.n)>.04||off.length()>.8)h.anchor=null}
+    if(!h.anchor){const t=touch(w,h.last,.08);if(t){h.anchor=t.at;h.n.copy(t.n)}}
+    if(h.anchor){move.add(h.anchor).sub(w);n++}
+    h.last=w;h.world=h.anchor||w;
+  }
+  if(n){move.divideScalar(n).clampLength(0,.4);me.v.lerp(move.clone().divideScalar(dt).multiplyScalar(1.15).clampLength(0,11),.4)}
+  else{me.v.y-=9.8*dt;move.copy(me.v).multiplyScalar(dt)}
+  const body=head.clone();body.y-=.5;me.p.copy(body).add(move);
+  const falling=me.v.clone();collide(me,.25);if(n)me.v.copy(falling);
+  else if(me.ground){me.v.x*=Math.pow(.05,dt);me.v.z*=Math.pow(.05,dt)}
+  rig.position.add(me.p).sub(body);
+  let a=false,x=0;
+  for(const src of ses.inputSources)if(src.handedness=='right'&&src.gamepad){x=src.gamepad.axes[2]||0;a=!!(src.gamepad.buttons[4]&&src.gamepad.buttons[4].pressed)}
+  if(Math.abs(x)<.3)turned=false;
+  else if(Math.abs(x)>.7&&!turned){turned=true;const q=x>0?-Math.PI/6:Math.PI/6;
+    rig.position.sub(me.p).applyAxisAngle(UP,q).add(me.p);rig.rotation.y+=q;me.v.applyAxisAngle(UP,q)}
+  if(a&&!aWas){if(over){reset();over=false;playing=true}spawn()}
+  aWas=a;
+}
+function spawn(){rig.position.set(0,.5,26);rig.rotation.set(0,0,0);me.v.set(0,0,0);grips.forEach(h=>{h.anchor=h.last=null})}
+const vb=$('vr'),noVR='VR is blocked or unavailable here. Open the downloaded file from an https web address in your headset’s browser.';
+if(navigator.xr)navigator.xr.isSessionSupported('immersive-vr').then(ok=>{if(!ok)$('note').textContent=noVR}).catch(()=>$('note').textContent=noVR);
+else $('note').textContent=noVR;
+vb.onclick=async()=>{
+  try{
+    const ses=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor']});
+    renderer.xr.setReferenceSpaceType('local-floor');
+    ses.addEventListener('end',()=>{vr=playing=false;sign.visible=false;rig.position.set(0,0,0);rig.rotation.set(0,0,0);reset();resize();$('menu').style.display=''});
+    await renderer.xr.setSession(ses);
+    reset();spawn();vr=playing=true;over=false;sign.visible=true;$('menu').style.display='none';
+  }catch(e){$('note').textContent=noVR}
+};
+
+function step(dt){
+  time-=dt;immune-=dt;if(!itMe)safeTime+=dt;
+  yaw+=((keys.ArrowLeft||keys.KeyA?1:0)-(keys.ArrowRight||keys.KeyD?1:0))*2.5*dt;
+  if(vr)moveVR(dt);else{
+  const held=hands.filter(h=>h.anchor);
+  if(held.length){
+    const wall=Math.abs(held[0].n.y)<.5,k=.022;
+    const push=new THREE.Vector3(-drag.x*k,drag.y*k*(wall?1:.55),-drag.y*k*(wall?.25:1)).applyAxisAngle(new THREE.Vector3(0,1,0),yaw);
+    me.v.multiplyScalar(Math.pow(.02,dt)).addScaledVector(push,7);
+    me.v.clampLength(0,18);
+    held.forEach(h=>{if(me.p.distanceTo(h.anchor)>6)release(h)});
+  }else{
+    me.v.y-=14*dt;
+    if(me.ground){const f=Math.pow(.08,dt);me.v.x*=f;me.v.z*=f}
+  }
+  drag.set(0,0);
+  for(let i=0;i<3;i++){me.p.addScaledVector(me.v,dt/3);collide(me,.7)}
+  }
+
+  for(const b of bots){
+    let tx,tz,ty;
+    if(b.it){tx=me.p.x;tz=me.p.z;ty=me.p.y;
+      if(itMe){const o=bots.find(o=>o!=b);tx=o.p.x;tz=o.p.z;ty=o.p.y}}
+    else{const threat=itMe?me:bots.find(o=>o.it);
+      const a=Math.atan2(b.p.z-threat.p.z,b.p.x-threat.p.x)+Math.sin(time+b.c)*.9;
+      tx=b.p.x+Math.cos(a)*8;tz=b.p.z+Math.sin(a)*8;ty=b.p.y;
+      if(Math.abs(tx)>31||Math.abs(tz)>31){tx=Math.sin(time*.3+b.c)*25;tz=Math.cos(time*.3+b.c)*25}}
+    const dx=tx-b.p.x,dz=tz-b.p.z,l=Math.hypot(dx,dz)||1,s=b.it?6.5:5.5;
+    if(!(b.it&&immune>0)){b.v.x+=(dx/l*s-b.v.x)*3*dt;b.v.z+=(dz/l*s-b.v.z)*3*dt}else{b.v.x=b.v.z=0}
+    b.v.y-=14*dt;
+    if(b.ground&&ty>b.p.y+1.5&&l<6)b.v.y=9;
+    b.p.addScaledVector(b.v,dt);
+    if(collide(b,.55))b.v.y=5;
+    b.g.rotation.y=Math.atan2(dx,dz);
+  }
+  const it=bots.find(b=>b.it);
+  if(immune<=0){
+    if(itMe){const o=bots.find(b=>b.p.distanceTo(me.p)<1.8);if(o){o.it=true;itMe=false;immune=2}}
+    else if(it&&it.p.distanceTo(me.p)<1.5){it.it=false;itMe=true;immune=2}
+  }
+  if(time<=0){time=0;if(vr){playing=false;over=true;say(`Round over: ${Math.round(safeTime)}s safe. Press A to replay`);return}pause();document.exitPointerLock&&document.exitPointerLock();
+    $('msg').textContent=`Round over. You stayed untagged for ${Math.round(safeTime)} of 90 seconds, and ${itMe?'ended as it':'ended safe'}.`;
+    $('play').textContent='Play again'}
+}
+
+reset();
+let last=performance.now();
+renderer.setAnimationLoop(now=>{
+  const dt=Math.min(.033,Math.max(0,(now-last)/1000));last=now;
+  if(playing)step(dt);
+  if(!vr){cam.position.copy(me.p);cam.rotation.set(pitch,yaw,0);cam.updateMatrixWorld()}
+  else if(!playing)moveVR(dt);
+  for(const h of hands){
+    if(vr){const g=grips.find(g=>g.side==(h.s<0?'left':'right'));h.mesh.visible=!!(g&&g.world);if(h.mesh.visible){h.mesh.position.copy(g.world);g.c.getWorldQuaternion(h.mesh.quaternion)}continue}
+    h.mesh.visible=true;
+    if(h.anchor)h.mesh.position.copy(h.anchor);
+    else h.mesh.position.set(h.s*.45,-.4,-.8).applyMatrix4(cam.matrixWorld);
+    h.mesh.rotation.set(0,yaw,0);
+  }
+  for(const b of bots){const c=b.it?0xe0242c:b.c;b.body.material.color.setHex(c);b.ant.material.color.setHex(c)}
+  if(playing)$('hud').textContent=`${Math.ceil(time)}s  |  ${itMe?'You’re it! Tag a robot':'Run from the red robot'}  |  safe ${Math.floor(safeTime)}s`;
+  if(vr&&playing)say(`${Math.ceil(time)}s  |  ${itMe?'You’re it! Tag a robot':'Run from the red robot'}`);
+  renderer.render(scene,cam);
+});
+}
+</script>
+</body>
+</html>
